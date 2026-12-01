@@ -1,18 +1,42 @@
 import { useState } from "react";
 
-const EXPECTED_PASSCODE = import.meta.env.VITE_ADMIN_PASSCODE || "admin123";
-
 export default function AdminLoginModal({ onSuccess, onCancel }) {
-  const [passcode, setPasscode] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
-    if (passcode === EXPECTED_PASSCODE) {
-      setError("");
-      onSuccess();
-    } else {
-      setError("Maling admin passcode. Subukan ulit.");
+    setError("");
+    setSubmitting(true);
+
+    try {
+      const res = await fetch("http://localhost:5000/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password }),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        setError(data.message || "Maling email o password. Subukan ulit.");
+        return;
+      }
+
+      if (data.user?.role !== "admin") {
+        setError("Ang account na ito ay hindi admin.");
+        return;
+      }
+
+      localStorage.setItem("token", data.token);
+      localStorage.setItem("user", JSON.stringify(data.user));
+      onSuccess(data.user);
+    } catch {
+      setError("Hindi ma-reach ang server. Naka-run ba ang backend?");
+    } finally {
+      setSubmitting(false);
     }
   }
 
@@ -46,8 +70,35 @@ export default function AdminLoginModal({ onSuccess, onCancel }) {
         <p
           style={{ margin: "0 0 16px", fontSize: "0.88rem", color: "#52525b" }}
         >
-          Ilagay ang admin passcode para buksan ang Inventory system.
+          Ilagay ang admin email at password para buksan ang Inventory system.
         </p>
+
+        <label style={{ display: "block", marginBottom: "12px" }}>
+          <span
+            style={{
+              display: "block",
+              fontSize: "0.85rem",
+              fontWeight: 600,
+              marginBottom: "6px",
+            }}
+          >
+            Admin Email
+          </span>
+          <input
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            autoFocus
+            required
+            style={{
+              width: "100%",
+              boxSizing: "border-box",
+              padding: "10px 12px",
+              borderRadius: "6px",
+              border: "1px solid #d4d4d8",
+            }}
+          />
+        </label>
 
         <label style={{ display: "block", marginBottom: "14px" }}>
           <span
@@ -58,13 +109,12 @@ export default function AdminLoginModal({ onSuccess, onCancel }) {
               marginBottom: "6px",
             }}
           >
-            Passcode
+            Password
           </span>
           <input
             type="password"
-            value={passcode}
-            onChange={(e) => setPasscode(e.target.value)}
-            autoFocus
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
             required
             style={{
               width: "100%",
@@ -94,6 +144,7 @@ export default function AdminLoginModal({ onSuccess, onCancel }) {
           <button
             type="button"
             onClick={onCancel}
+            disabled={submitting}
             style={{
               padding: "8px 14px",
               borderRadius: "6px",
@@ -106,6 +157,7 @@ export default function AdminLoginModal({ onSuccess, onCancel }) {
           </button>
           <button
             type="submit"
+            disabled={submitting}
             style={{
               padding: "8px 14px",
               borderRadius: "6px",
@@ -116,7 +168,7 @@ export default function AdminLoginModal({ onSuccess, onCancel }) {
               cursor: "pointer",
             }}
           >
-            Unlock Admin
+            {submitting ? "Signing in..." : "Unlock Admin"}
           </button>
         </div>
       </form>

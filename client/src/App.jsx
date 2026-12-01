@@ -4,6 +4,7 @@ import ProductForm from "./ProductForm";
 import CategoryManager from "./CategoryManager";
 import CustomerStorefront from "./CustomerStorefront";
 import AdminLoginModal from "./AdminLoginModal";
+import UserLoginModal from "./UserLoginModal";
 
 const peso = new Intl.NumberFormat("en-PH", {
   style: "currency",
@@ -21,6 +22,12 @@ export default function App() {
   const [mode, setMode] = useState("shop"); // 'shop' = customer view, 'admin' = inventory/categories
   const [isAdminUnlocked, setIsAdminUnlocked] = useState(false);
   const [showAdminLogin, setShowAdminLogin] = useState(false);
+
+  const [currentUser, setCurrentUser] = useState(() => {
+    const saved = localStorage.getItem("user");
+    return saved ? JSON.parse(saved) : null;
+  });
+  const [showUserLogin, setShowUserLogin] = useState(false);
 
   const [view, setView] = useState("inventory");
   const [products, setProducts] = useState([]);
@@ -97,6 +104,19 @@ export default function App() {
     setMode("shop");
   }
 
+  function handleUserLoginSuccess(user) {
+    setCurrentUser(user);
+    setShowUserLogin(false);
+    flash(`Logged in as ${user.name}.`);
+  }
+
+  function handleUserLogout() {
+    localStorage.removeItem("token");
+    localStorage.removeItem("user");
+    setCurrentUser(null);
+    flash("Logged out.");
+  }
+
   async function handleSave(values) {
     if (editing && editing._id) {
       await api.updateProduct(editing._id, values);
@@ -124,10 +144,39 @@ export default function App() {
   if (mode === "shop") {
     return (
       <>
+        <div className="user-bar">
+          {currentUser ? (
+            <>
+              <span>
+                Signed in: <strong>{currentUser.name}</strong> (
+                {currentUser.role})
+              </span>
+              <button className="btn small" onClick={handleUserLogout}>
+                Logout
+              </button>
+            </>
+          ) : (
+            <button
+              className="btn small"
+              onClick={() => setShowUserLogin(true)}
+            >
+              User Login
+            </button>
+          )}
+        </div>
+
         <CustomerStorefront
           onSwitchToAdmin={handleRequestAdmin}
           onOrderSuccess={loadProducts}
         />
+
+        {showUserLogin && (
+          <UserLoginModal
+            onSuccess={handleUserLoginSuccess}
+            onCancel={() => setShowUserLogin(false)}
+          />
+        )}
+
         {showAdminLogin && (
           <AdminLoginModal
             onSuccess={handleAdminLoginSuccess}
@@ -164,6 +213,11 @@ export default function App() {
           >
             Categories
           </button>
+          {currentUser && (
+            <button className="tab" onClick={handleUserLogout}>
+              Logout ({currentUser.name})
+            </button>
+          )}
           <button className="tab" onClick={handleLockAdmin}>
             Lock Admin
           </button>
