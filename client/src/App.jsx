@@ -2,9 +2,11 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "./api";
 import ProductForm from "./ProductForm";
 import CategoryManager from "./CategoryManager";
+import UserManager from "./UserManager";
 import CustomerStorefront from "./CustomerStorefront";
 import AdminLoginModal from "./AdminLoginModal";
 import UserLoginModal from "./UserLoginModal";
+import UserProfileModal from "./UserProfileModal";
 
 const peso = new Intl.NumberFormat("en-PH", {
   style: "currency",
@@ -19,17 +21,24 @@ function stockStatus(stock) {
 }
 
 export default function App() {
-  const [mode, setMode] = useState("shop"); // 'shop' = customer view, 'admin' = inventory/categories
+  const [mode, setMode] = useState("shop"); // 'shop' = customer view, 'admin' = admin dashboard
   const [isAdminUnlocked, setIsAdminUnlocked] = useState(false);
   const [showAdminLogin, setShowAdminLogin] = useState(false);
 
   const [currentUser, setCurrentUser] = useState(() => {
     const saved = localStorage.getItem("user");
-    return saved ? JSON.parse(saved) : null;
+    if (!saved) return null;
+    try {
+      const parsed = JSON.parse(saved);
+      return parsed?.role === "customer" ? parsed : null;
+    } catch {
+      return null;
+    }
   });
   const [showUserLogin, setShowUserLogin] = useState(false);
+  const [showProfileModal, setShowProfileModal] = useState(false);
 
-  const [view, setView] = useState("inventory");
+  const [view, setView] = useState("inventory"); // 'inventory' | 'categories' | 'users'
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [search, setSearch] = useState("");
@@ -77,15 +86,18 @@ export default function App() {
     return () => clearTimeout(t);
   }, [loadProducts]);
 
-  // Auto-refresh products when switching into Admin view so stock counts are always current
   useEffect(() => {
     if (mode === "admin") {
       loadProducts();
     }
   }, [mode, loadProducts]);
 
+  // Hiwalay na session: pag-switch sa Admin, i-clear ang customer session
   function handleRequestAdmin() {
     if (isAdminUnlocked) {
+      localStorage.removeItem("token");
+      localStorage.removeItem("user");
+      setCurrentUser(null);
       setMode("admin");
     } else {
       setShowAdminLogin(true);
@@ -93,20 +105,30 @@ export default function App() {
   }
 
   function handleAdminLoginSuccess() {
+    setCurrentUser(null);
+    setShowProfileModal(false);
+    setShowUserLogin(false);
     setIsAdminUnlocked(true);
     setShowAdminLogin(false);
+    setView("inventory");
     setMode("admin");
-    flash("Admin mode unlocked.");
+    flash("Admin session active (user session cleared).");
   }
 
   function handleLockAdmin() {
+    localStorage.removeItem("token");
+    localStorage.removeItem("user");
     setIsAdminUnlocked(false);
     setMode("shop");
+    flash("Admin locked.");
   }
 
+  // Hiwalay na session: pag-login bilang customer, i-lock ang admin session
   function handleUserLoginSuccess(user) {
+    setIsAdminUnlocked(false);
     setCurrentUser(user);
     setShowUserLogin(false);
+    setMode("shop");
     flash(`Logged in as ${user.name}.`);
   }
 
@@ -114,7 +136,14 @@ export default function App() {
     localStorage.removeItem("token");
     localStorage.removeItem("user");
     setCurrentUser(null);
+    setShowProfileModal(false);
     flash("Logged out.");
+  }
+
+  function handleProfileUpdated(updatedUser) {
+    setCurrentUser(updatedUser);
+    setShowProfileModal(false);
+    flash("Profile updated.");
   }
 
   async function handleSave(values) {
@@ -151,6 +180,12 @@ export default function App() {
                 Signed in: <strong>{currentUser.name}</strong> (
                 {currentUser.role})
               </span>
+              <button
+                className="btn small"
+                onClick={() => setShowProfileModal(true)}
+              >
+                Edit Profile
+              </button>
               <button className="btn small" onClick={handleUserLogout}>
                 Logout
               </button>
@@ -160,12 +195,14 @@ export default function App() {
               className="btn small"
               onClick={() => setShowUserLogin(true)}
             >
-              User Login
+              User Login / Sign Up
             </button>
           )}
         </div>
 
         <CustomerStorefront
+          currentUser={currentUser}
+          onOpenProfile={() => setShowProfileModal(true)}
           onSwitchToAdmin={handleRequestAdmin}
           onOrderSuccess={loadProducts}
         />
@@ -174,6 +211,14 @@ export default function App() {
           <UserLoginModal
             onSuccess={handleUserLoginSuccess}
             onCancel={() => setShowUserLogin(false)}
+          />
+        )}
+
+        {showProfileModal && currentUser && (
+          <UserProfileModal
+            user={currentUser}
+            onUpdated={handleProfileUpdated}
+            onCancel={() => setShowProfileModal(false)}
           />
         )}
 
@@ -195,10 +240,18 @@ export default function App() {
       <header className="topbar">
         <div className="brand">
           <span className="brand-mark" aria-hidden="true" />
-          <h1>Bike Shop Inventory</h1>
+          <h1>Bike Shop Admin Dashboard</h1>
         </div>
         <nav className="tabs" aria-label="Sections">
-          <button className="tab" onClick={() => setMode("shop")}>
+          <button
+            className="tab"
+            onClick={() => {
+              localStorage.removeItem("token");
+              localStorage.removeItem("user");
+              setIsAdminUnlocked(false);
+              setMode("shop");
+            }}
+          >
             Customer View
           </button>
           <button
@@ -213,11 +266,12 @@ export default function App() {
           >
             Categories
           </button>
-          {currentUser && (
-            <button className="tab" onClick={handleUserLogout}>
-              Logout ({currentUser.name})
-            </button>
-          )}
+          <button
+            className={view === "users" ? "tab active" : "tab"}
+            onClick={() => setView("users")}
+          >
+            Users
+          </button>
           <button className="tab" onClick={handleLockAdmin}>
             Lock Admin
           </button>
@@ -239,7 +293,7 @@ export default function App() {
           </div>
         )}
 
-        {view === "inventory" ? (
+        {view === "inventory" && (
           <>
             <section className="toolbar">
               <label className="field grow">
@@ -362,7 +416,9 @@ export default function App() {
               </table>
             </div>
           </>
-        ) : (
+        )}
+
+        {view === "categories" && (
           <CategoryManager
             categories={categories}
             onChanged={() => {
@@ -372,6 +428,10 @@ export default function App() {
             onError={setError}
             onNotice={flash}
           />
+        )}
+
+        {view === "users" && (
+          <UserManager onError={setError} onNotice={flash} />
         )}
       </main>
 

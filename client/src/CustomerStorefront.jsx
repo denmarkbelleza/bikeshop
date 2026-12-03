@@ -7,6 +7,8 @@ function getCategoryName(category) {
 }
 
 export default function CustomerStorefront({
+  currentUser,
+  onOpenProfile,
   onSwitchToAdmin,
   onOrderSuccess,
 }) {
@@ -161,7 +163,24 @@ export default function CustomerStorefront({
           </small>
         </div>
 
-        <div style={{ display: "flex", gap: "12px", alignItems: "center" }}>
+        <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
+          {currentUser && currentUser.role === "customer" && onOpenProfile && (
+            <button
+              type="button"
+              onClick={onOpenProfile}
+              style={{
+                background: "#27272a",
+                color: "#fff",
+                border: "1px solid #52525b",
+                padding: "8px 12px",
+                borderRadius: "6px",
+                cursor: "pointer",
+              }}
+            >
+              Edit Profile
+            </button>
+          )}
+
           <button
             type="button"
             onClick={() => setCartOpen((prev) => !prev)}
@@ -318,6 +337,24 @@ export default function CustomerStorefront({
                   }}
                 >
                   <div>
+                    {product.imageUrl && (
+                      <img
+                        src={product.imageUrl}
+                        alt={product.name}
+                        style={{
+                          width: "100%",
+                          height: "150px",
+                          objectFit: "cover",
+                          borderRadius: "8px",
+                          marginBottom: "10px",
+                          background: "#f4f4f5",
+                        }}
+                        onError={(e) => {
+                          e.currentTarget.style.display = "none";
+                        }}
+                      />
+                    )}
+
                     <span
                       style={{
                         fontSize: "0.75rem",

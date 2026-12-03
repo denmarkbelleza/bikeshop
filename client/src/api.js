@@ -31,4 +31,10 @@ export const api = {
   updateCategory: (id, name) =>
     request(`/categories/${id}`, send("PUT", { name })),
   deleteCategory: (id) => request(`/categories/${id}`, { method: "DELETE" }),
+
+  getProfile: () => request("/auth/me"),
+  updateProfile: (body) => request("/auth/me", send("PUT", body)),
+
+  listUsers: () => request("/users"),
+  deleteUser: (id) => request(`/users/${id}`, { method: "DELETE" }),
 };

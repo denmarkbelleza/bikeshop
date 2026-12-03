@@ -11,6 +11,7 @@ const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const pick = (b) => ({
   name: b.name,
   brand: b.brand,
+  imageUrl: b.imageUrl || "",
   category: b.category,
   price: b.price,
   stock: b.stock,

@@ -9,6 +9,7 @@ app.use(express.json());
 
 app.get("/api/health", (req, res) => res.json({ ok: true }));
 app.use("/api/auth", require("./routes/auth"));
+app.use("/api/users", require("./routes/users"));
 app.use("/api/categories", require("./routes/categories"));
 app.use("/api/products", require("./routes/products"));
 app.use("/api/orders", require("./routes/orders"));
@@ -26,7 +27,9 @@ app.use((err, req, res, next) => {
     return res.status(400).json({ message: "Invalid ID." });
   }
   if (err.code === 11000) {
-    return res.status(409).json({ message: "That name already exists." });
+    return res
+      .status(409)
+      .json({ message: "That name or email already exists." });
   }
   console.error(err);
   res.status(500).json({ message: "Server error. Please try again." });
